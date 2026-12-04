@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<!-- Menentukan bahwa dokumen menggunakan HTML5 -->
+<html lang="id">
+<!-- Mengatur bahasa halaman menjadi Bahasa Indonesia -->
+
+<head>
+    <!-- Mengatur karakter agar mendukung berbagai simbol -->
+    <meta charset="UTF-8">
+
+    <!-- Membuat tampilan menyesuaikan ukuran layar -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Memberikan judul pada tab browser -->
+    <title>Deteksi Bentuk Benda</title>
+
+    <style>
+        /* Mengatur semua elemen agar ukuran lebih mudah dikendalikan */
+        * {
+            box-sizing: border-box;
+        }
+
+        /* Mengatur tampilan dasar halaman */
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f3f5f9;
+            color: #202b3c;
+            text-align: center;
+        }
+
+        /* Mengatur bagian judul website */
+        header {
+            background: #243b55;
+            color: white;
+            padding: 25px;
+        }
+
+        /* Mengatur jarak judul utama */
+        h1 {
+            margin: 0;
+        }
+
+        /* Mengatur area utama website */
+        .container {
+            max-width: 900px;
+            margin: 35px auto;
+            padding: 20px;
+        }
+
+        /* Membuat kotak area kamera */
+        .kamera {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px #00000015;
+        }
+
+        /* Mengatur ukuran gambar hasil deteksi */
+        img {
+            width: 100%;
+            max-width: 700px;
+            border-radius: 10px;
+            background: #222;
+        }
+
+        /* Menyembunyikan video asli karena hasil ditampilkan melalui gambar */
+        video {
+            display: none;
+        }
+
+        /* Mengatur tampilan tombol */
+        button {
+            margin: 15px 5px;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            background: #243b55;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        /* Mengubah warna tombol ketika diarahkan mouse */
+        button:hover {
+            background: #375879;
+        }
+
+        /* Mengatur warna tulisan status kamera */
+        #status {
+            color: #526174;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- Membuat bagian header website -->
+<header>
+    <!-- Menampilkan judul aplikasi -->
+    <h1>Deteksi Bentuk Benda</h1>
+
+    <!-- Menampilkan deskripsi aplikasi -->
+    <p>Deteksi bentuk secara langsung menggunakan OpenCV</p>
+</header>
+
+<!-- Membuat bagian utama website -->
+<div class="container">
+
+    <!-- Membuat kotak untuk menampilkan kamera -->
+    <div class="kamera">
+
+        <!-- Memberikan judul pada area kamera -->
+        <h2>Kamera Deteksi</h2>
+
+        <!-- Menyediakan elemen video untuk mengambil gambar kamera -->
+        <video id="video" autoplay playsinline></video>
+
+        <!-- Menyediakan canvas untuk mengambil gambar dari video -->
+        <canvas id="canvas" hidden></canvas>
+
+        <!-- Menampilkan gambar hasil deteksi dari Python -->
+        <img id="hasil" alt="Hasil deteksi akan tampil di sini">
+
+        <!-- Membuat tombol untuk mengaktifkan kamera -->
+        <br>
+        <button onclick="mulaiKamera()">Mulai Kamera</button>
+
+        <!-- Membuat tombol untuk mematikan kamera -->
+        <button onclick="berhentiKamera()">Matikan Kamera</button>
+
+        <!-- Menampilkan informasi kondisi kamera -->
+        <p id="status">Kamera belum aktif</p>
+
+    </div>
+</div>
+
+<script>
+    // Mengambil elemen video dari halaman HTML
+    const video = document.getElementById("video");
+
+    // Mengambil elemen canvas dari halaman HTML
+    const canvas = document.getElementById("canvas");
+
+    // Mengambil elemen gambar hasil deteksi
+    const hasil = document.getElementById("hasil");
+
+    // Mengambil elemen untuk menampilkan status kamera
+    const status = document.getElementById("status");
+
+    // Menyimpan akses kamera yang sedang aktif
+    let stream = null;
+
+    // Menentukan apakah proses kamera sedang berjalan
+    let aktif = false;
+
+    // Mencegah pengiriman gambar secara bersamaan
+    let sedangMengirim = false;
+
+    // Membuat fungsi untuk mengaktifkan kamera
+    async function mulaiKamera() {
+        try {
+            // Meminta izin akses kamera dari browser
+            stream = await navigator.mediaDevices.getUserMedia({
+                video: true,
+                audio: false
+            });
+
+            // Menghubungkan kamera dengan elemen video
+            video.srcObject = stream;
+
+            // Memulai pemutaran video kamera
+            await video.play();
+
+            // Mengubah status kamera menjadi aktif
+            aktif = true;
+
+            // Menampilkan informasi bahwa kamera sedang mendeteksi
+            status.textContent = "Kamera aktif - sedang mendeteksi...";
+
+            // Memulai proses pengambilan dan pengiriman gambar
+            prosesKamera();
+
+        } catch (error) {
+            // Menampilkan pesan jika kamera gagal diakses
+            status.textContent = "Tidak dapat mengakses kamera!";
+
+            // Menampilkan penyebab error pada Console browser
+            console.error(error);
+        }
+    }
+
+    // Membuat fungsi untuk memproses gambar kamera
+    async function prosesKamera() {
+
+        // Menghentikan proses jika kamera tidak aktif
+        if (!aktif) return;
+
+        // Memastikan tidak ada gambar lain yang sedang dikirim
+        if (!sedangMengirim && video.videoWidth > 0) {
+
+            // Menandai bahwa gambar sedang dikirim
+            sedangMengirim = true;
+
+            // Mengatur lebar canvas sesuai ukuran kamera
+            canvas.width = video.videoWidth;
+
+            // Mengatur tinggi canvas sesuai ukuran kamera
+            canvas.height = video.videoHeight;
+
+            // Mengambil konteks gambar dua dimensi pada canvas
+            const context = canvas.getContext("2d");
+
+            // Menggambar frame kamera ke dalam canvas
+            context.drawImage(video, 0, 0);
+
+            try {
+                // Mengubah gambar canvas menjadi format JPEG
+                const blob = await new Promise(resolve =>
+                    canvas.toBlob(resolve, "image/jpeg", 0.8)
+                );
+
+                // Membuat FormData untuk mengirim gambar ke server
+                const data = new FormData();
+
+                // Menambahkan gambar ke dalam data yang akan dikirim
+                data.append("gambar", blob, "kamera.jpg");
+
+                // Mengirim gambar ke route deteksi menggunakan metode POST
+                const response = await fetch("/deteksi", {
+                    method: "POST",
+                    body: data
+                });
+
+                // Memeriksa apakah server berhasil memproses gambar
+                if (!response.ok) {
+                    throw new Error("Gagal memproses gambar");
+                }
+
+                // Mengambil hasil gambar dari server
+                const gambarHasil = await response.blob();
+
+                // Membuat URL sementara dari hasil gambar
+                const url = URL.createObjectURL(gambarHasil);
+
+                // Menyimpan URL gambar sebelumnya
+                const urlLama = hasil.src;
+
+                // Menampilkan gambar hasil deteksi terbaru
+                hasil.src = url;
+
+                // Menghapus URL gambar lama agar memori tidak menumpuk
+                if (urlLama.startsWith("blob:")) {
+                    URL.revokeObjectURL(urlLama);
+                }
+
+            } catch (error) {
+                // Menampilkan pesan jika terjadi kesalahan pengiriman gambar
+                console.error(error);
+
+                // Memperbarui status website
+                status.textContent = "Terjadi kesalahan saat deteksi";
+            }
+
+            // Menandai bahwa pengiriman gambar telah selesai
+            sedangMengirim = false;
+        }
+
+        // Mengulang proses kamera selama kamera masih aktif
+        if (aktif) {
+            setTimeout(prosesKamera, 150);
+        }
+    }
+
+    // Membuat fungsi untuk mematikan kamera
+    function berhentiKamera() {
+
+        // Menghentikan proses deteksi
+        aktif = false;
+
+        // Memeriksa apakah kamera sedang terhubung
+        if (stream) {
+
+            // Menghentikan semua jalur kamera
+            stream.getTracks().forEach(track => track.stop());
+
+            // Menghapus data stream kamera
+            stream = null;
+        }
+
+        // Menghapus hubungan kamera dengan elemen video
+        video.srcObject = null;
+
+        // Menghapus gambar hasil deteksi dari halaman
+        hasil.removeAttribute("src");
+
+        // Menampilkan informasi bahwa kamera telah dimatikan
+        status.textContent = "Kamera dimatikan";
+    }
+</script>
+
+</body>
+</html>
